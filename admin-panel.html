@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>住宿信息采集 - 管理面板</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #1a1d26; min-height: 100vh; padding: 20px;
+    color: #e0e0e0;
+  }
+
+  /* ======== 顶部栏 ======== */
+  .topbar {
+    background: linear-gradient(135deg, #2c3e50, #34495e);
+    border-radius: 14px; padding: 20px 28px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .topbar h1 { font-size: 19px; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .topbar .badge { background: #e74c3c; color: #fff; font-size: 11px; padding: 2px 10px; border-radius: 10px; }
+  .topbar .badge-ok { background: #27ae60; }
+  .topbar .badge-warn { background: #f39c12; }
+
+  /* ======== 统计卡片区 ======== */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .stat-card {
+    background: #242736; border-radius: 12px; padding: 18px 20px;
+    text-align: center; transition: transform 0.2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-card .num { font-size: 32px; font-weight: 700; color: #4a90d9; }
+  .stat-card .label { font-size: 13px; color: #888; margin-top: 4px; }
+  .stat-card.total .num { color: #6c5ce7; }
+  .stat-card.rooms .num { color: #00b894; }
+  .stat-card.nights .num { color: #fdcb6e; }
+
+  /* ======== 工具栏 ======== */
+  .toolbar {
+    background: #242736; border-radius: 12px; padding: 14px 20px;
+    margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .toolbar label { font-size: 13px; color: #aaa; white-space: nowrap; }
+  .deadline-input {
+    padding: 7px 12px; border: 1.5px solid #3a3f52; border-radius: 8px;
+    background: #1a1d26; color: #e0e0e0; font-size: 13px;
+  }
+  .deadline-input:focus { border-color: #4a90d9; outline: none; }
+
+  .btn-sm {
+    padding: 7px 18px; border: 1.5px solid #3a3f52; border-radius: 8px;
+    background: transparent; color: #ccc; font-size: 13px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-sm:hover { border-color: #4a90d9; color: #4a90d9; }
+  .btn-sm.primary { background: #4a90d9; color: #fff; border-color: #4a90d9; }
+  .btn-sm.primary:hover { background: #357abd; }
+  .btn-sm.danger:hover { border-color: #e74c3c; color: #e74c3c; }
+  .btn-sm.success:hover { border-color: #27ae60; color: #27ae60; }
+
+  /* ======== 表格区域 ======== */
+  .table-area {
+    background: #242736; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .table-header {
+    padding: 14px 22px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center;
+  }
+  .table-header h3 { font-size: 15px; color: #ccc; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 800px; }
+  thead th {
+    background: #1e2130; padding: 11px 14px; text-align: left; font-weight: 600;
+    color: #888; border-bottom: 2px solid #333; white-space: nowrap; position: sticky; top: 0;
+  }
+  tbody tr { border-bottom: 1px solid #2a2e40; transition: background 0.15s; }
+  tbody tr:hover { background: rgba(74,144,217,0.06); }
+  tbody td { padding: 11px 14px; vertical-align: top; color: #c0c0c0; }
+  tbody td strong { color: #fff; }
+
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; }
+  .tag-blue { background: rgba(74,144,217,0.15); color: #5fa3ed; }
+  .tag-green { background: rgba(39,174,96,0.15); color: #55c574; }
+  .tag-yellow { background: rgba(253,203,110,0.15); color: #fdcb6e; }
+
+  .action-btn {
+    padding: 3px 10px; border: 1px solid #444; border-radius: 5px;
+    background: transparent; color: #999; font-size: 11px; cursor: pointer; margin-right: 4px;
+    transition: all 0.15s;
+  }
+  .action-btn:hover { border-color: #e74c3c; color: #e74c3c; }
+
+  .empty-state { text-align: center; padding: 56px 20px; color: #555; font-size: 14px; }
+  .empty-state .icon { font-size: 42px; margin-bottom: 10px; }
+
+  /* ======== 编辑弹窗 ======== */
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.65); z-index: 999;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: #242736; border-radius: 16px; width: 92%; max-width: 520px;
+    max-height: 85vh; overflow-y: auto; box-shadow: 0 25px 80px rgba(0,0,0,0.5);
+  }
+  .modal-head {
+    background: linear-gradient(135deg, #2c3e50, #34495e); color: #fff;
+    padding: 18px 24px; border-radius: 16px 16px 0 0;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-head h3 { font-size: 16px; }
+  .modal-close {
+    background: rgba(255,255,255,0.12); border: none; color: #fff;
+    width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 17px;
+  }
+  .modal-body { padding: 22px 24px; }
+  .form-field { margin-bottom: 16px; }
+  .form-field label { display: block; font-size: 13px; color: #aaa; margin-bottom: 6px; font-weight: 600; }
+  .form-field input, .form-field select, .form-field textarea {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #3a3f52; border-radius: 8px;
+    background: #1a1d26; color: #e0e0e0; font-size: 14px;
+  }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline: none; border-color: #4a90d9; }
+  .room-type-group { background: #1e2130; border-radius: 10px; padding: 12px 14px; margin-top: 6px; }
+  .room-type-group .rt-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .type-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .type-chip {
+    cursor: pointer; padding: 5px 14px; border: 1.5px solid #3a3f52; border-radius: 16px;
+    font-size: 12px; background: #242736; color: #aaa; transition: all 0.2s; user-select: none;
+  }
+  .type-chip:hover { border-color: #4a90d9; }
+  .type-chip.sel { background: #4a90d9; color: #fff; border-color: #4a90d9; }
+
+  .date-chips-m { display: flex; gap: 6px; flex-wrap: wrap; }
+  .date-chip-m {
+    cursor: pointer; padding: 5px 14px; border: 1.5px solid #3a3f52; border-radius: 16px;
+    font-size: 12px; background: #242736; color: #aaa; transition: all 0.2s; user-select: none;
+  }
+  .date-chip-m:hover { border-color: #4a90d9; }
+  .date-chip-m.sel { background: #4a90d9; color: #fff; border-color: #4a90d9; }
+
+  .modal-foot { padding: 14px 24px 22px; display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-modal {
+    padding: 9px 24px; border: none; border-radius: 8px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-cancel { background: #333; color: #aaa; }
+  .btn-cancel:hover { background: #444; color: #fff; }
+  .btn-save { background: linear-gradient(135deg,#4a90d9,#357abd); color: #fff; }
+  .btn-save:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(74,144,217,0.35); }
+
+  .hidden { display: none !important; }
+
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; padding: 11px 24px; border-radius: 8px;
+    font-size: 13px; z-index: 2000; animation: slideUp 2.5s forwards; pointer-events: none;
+  }
+  @keyframes slideUp { 0%{opacity:0;transform:translateX(-50%) translateY(10px)} 15%{opacity:1;transform:translateX(-50%) translateY(0)} 85%{opacity:1} 100%{opacity:0;transform:translateX(-50%) translateY(-10px)} }
+
+  /* 配置提示 */
+  .setup-notice{background:#2a3a4a;border:1.5px solid #4a90d9;border-radius:12px;padding:24px;margin:20px auto;max-width:640px;text-align:left}
+  .setup-notice h3{color:#5fa3ed;font-size:16px;margin-bottom:12px}
+  .setup-notice p{color:#aac;font-size:13px;line-height:1.8;margin-bottom:8px}
+  .setup-notice code{background:#34495e;padding:2px 6px;border-radius:4px;font-size:12px;color:#5fa3ed}
+  .setup-notice input{width:100%;padding:8px 12px;border:1.5px solid #3a3f52;border-radius:6px;font-family:monospace;font-size:13px;margin:8px 0;background:#1a1d26;color:#e0e0e0}
+  .setup-notice .btn-row{margin-top:16px}
+
+  .sync-status{font-size:11px;color:#666;display:flex;align-items:center;gap:4px}
+  .sync-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .sync-dot.ok{background:#27ae60}
+  .sync-dot.err{background:#e74c3c}
+  .sync-dot.loading{background:#f39c12;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.4}}
+
+  /* 加载动画 */
+  .loading-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(26,29,38,.9);z-index:2000;display:flex;align-items:center;justify-content:center;flex-direction:column}
+  .spinner{width:40px;height:40px;border:4px solid #333;border-top-color:#4a90d9;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- 加载 -->
+<div class="loading-overlay" id="loading"><div class="spinner"></div><p style="margin-top:12px;color:#888;font-size:14px;">正在连接云端数据...</p></div>
+
+<!-- 未配置时显示设置提示 -->
+<div id="setupNotice" class="setup-notice hidden">
+  <h3>⚙️ 管理员配置 - 连接 Gist 数据库</h3>
+  <p>请填写以下信息以连接到云端数据库：</p>
+  <p><b>Gist ID</b>：你创建的 GitHub Gist 的 ID（从 Gist URL 中复制）</p>
+  <input type="text" id="setupGistId" placeholder="例如：abc123def456">
+  <p><b>Access Token</b>：GitHub Personal Access Token（需要 <code>gist</code> 权限）</p>
+  <input type="text" id="setupToken" placeholder="ghp_xxxxxxxxxxxx">
+  <div class="btn-row">
+    <button class="btn-sm primary" onclick="saveSetupAndInit()" style="padding:10px 28px;font-size:15px;">✓ 连接并开始使用</button>
+  </div>
+  <hr style="border:none;border-top:1px solid #3a3f52;margin:16px 0">
+  <p style="font-size:12px;color:#666;">
+    📌 <b>还没有 Gist？</b>请按以下步骤创建：<br>
+    1. 打开 <code>gist.github.com</code>，创建一个 Secret Gist<br>
+    2. 文件名填 <code>hotel-data.json</code>，内容填 <code>{"records":[],"deadline":""}</code><br>
+    3. 创建后从 URL 复制 Gist ID<br>
+    4. 去 GitHub Settings → Developer settings → Personal access tokens → 创建 token（勾选 gist 权限）
+  </p>
+</div>
+
+<!-- ======== 顶部 ======== -->
+<div class="topbar" id="mainTopbar" style="display:none;">
+  <h1>📊 住宿信息采集 — 管理面板</h1>
+  <span>
+    <span class="sync-status"><span class="sync-dot ok" id="syncDot"></span><span id="syncText">已连接</span></span>
+    &nbsp;&nbsp;
+    <span class="badge" id="statusBadge">采集中</span>
+  </span>
+</div>
+
+<!-- ======== 统计卡片 ======== -->
+<div class="stats" id="statsArea" style="display:none;"></div>
+
+<!-- ======== 工具栏 ======== -->
+<div class="toolbar" id="toolbarArea" style="display:none;">
+  <label>截止时间：</label>
+  <input type="datetime-local" class="deadline-input" id="deadlineInput">
+  <button class="btn-sm primary" onclick="setDeadline()">⏰ 设定截止时间</button>
+  <div style="flex:1"></div>
+  <button class="btn-sm success" onclick="refreshData()">🔄 刷新数据</button>
+  <button class="btn-sm" onclick="exportCSV()">📥 导出 CSV</button>
+  <button class="btn-sm" onclick="copyTable()">📋 复制表格</button>
+  <button class="btn-sm danger" onclick="clearAllData()">🗑️ 清空数据</button>
+</div>
+
+<!-- ======== 分享链接区 ======== -->
+<div class="toolbar" id="shareArea" style="display:none;">
+  <label style="color:#5fa3ed;">🔗 学生填写链接（发送给学生）：</label>
+  <input type="text" class="deadline-input" id="shareLink" readonly style="flex:1;font-size:12px;" onclick="this.select();document.execCommand('copy');showToast('链接已复制！')">
+  <button class="btn-sm primary" onclick="copyShareLink()">📋 复制链接</button>
+</div>
+
+<!-- ======== 数据表 ======== -->
+<div class="table-area" id="tableArea" style="display:none;">
+  <div class="table-header">
+    <h3>📋 提交记录</h3>
+    <span class="sync-status"><span class="sync-dot" id="tableSyncDot"></span><span id="lastSyncTime"></span></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>姓名</th><th>房间数</th><th>房型</th>
+          <th>入住</th><th>退房</th><th>晚数</th>
+          <th>特殊需求</th><th>提交时间</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="dataBody"></tbody>
+    </table>
+    <div id="emptyState" class="empty-state hidden">
+      <div class="icon">📭</div>
+      <p>暂无提交数据</p>
+      <p style="font-size:12px;color:#444;margin-top:4px;">将上面的分享链接发给学生即可开始收集</p>
+    </div>
+  </div>
+</div>
+
+<!-- ======== 编辑弹窗 ======== -->
+<div id="editModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>✏️ 编辑记录</h3>
+      <button class="modal-close" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="modal-body" id="editBody"></div>
+    <div class="modal-foot">
+      <button class="btn-modal btn-cancel" onclick="closeEditModal()">取消</button>
+      <button class="btn-modal btn-save" onclick="saveEdit()">💾 保存修改</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  roomTypes: ['大床房','双床房','家庭房'],
+  dates: [4,5,6,7],
+  monthText: '7月',
+};
+const GIST_API = 'https://api.github.com';
+const GIST_FILENAME = 'hotel-data.json';
+
+let gistId = null;
+let gistToken = '';
+let cloudData = { records: [], deadline: '' }; // 内存中的云端数据缓存
+let editIdx = -1;
+
+// ============ 配置管理 ============
+function loadConfig() {
+  const params = new URLSearchParams(location.search);
+  const urlGistId = params.get('gist_id');
+  const urlToken = params.get('token');
+
+  const saved = JSON.parse(localStorage.getItem('hotel_admin_gist_config') || 'null');
+
+  if (urlGistId) {
+    gistId = urlGistId;
+    gistToken = urlToken || (saved ? saved.token : '');
+    localStorage.setItem('hotel_admin_gist_config', JSON.stringify({ id: gistId, token: gistToken }));
+    return true;
+  }
+  if (saved && saved.id) {
+    gistId = saved.id;
+    gistToken = saved.token || '';
+    return true;
+  }
+  return false;
+}
+
+// ============ Gist API ============
+async function readGist() {
+  if (!gistId || !gistToken) return null;
+  updateSyncUI('loading');
+  try {
+    const resp = await fetch(`${GIST_API}/gists/${gistId}`, {
+      headers: { 'Authorization': `token ${gistToken}` }
+    });
+    if (!resp.ok) {
+      console.error('Gist read error:', resp.status);
+      updateSyncUI('error');
+      return null;
+    }
+    const data = await resp.json();
+    const file = data.files[GIST_FILENAME];
+    if (file && file.content) {
+      cloudData = JSON.parse(file.content);
+      updateSyncUI('ok');
+      document.getElementById('lastSyncTime').textContent = '同步于 ' + new Date().toLocaleTimeString();
+      return cloudData;
+    }
+    // 文件不存在，初始化
+    cloudData = { records: [], deadline: '' };
+    updateSyncUI('ok');
+    return cloudData;
+  } catch (e) {
+    console.error('Gist read failed:', e);
+    updateSyncUI('error');
+    return null;
+  }
+}
+
+async function writeGist() {
+  if (!gistId || !gistToken) return false;
+  try {
+    const content = JSON.stringify(cloudData, null, 2);
+    const resp = await fetch(`${GIST_API}/gists/${gistId}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `token ${gistToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        files: { [GIST_FILENAME]: { content } }
+      })
+    });
+    if (!resp.ok) {
+      console.error('Gist write error:', resp.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error('Gist write failed:', e);
+    return false;
+  }
+}
+
+function updateSyncUI(state) {
+  const dot = document.getElementById('syncDot');
+  const tdot = document.getElementById('tableSyncDot');
+  if (dot) dot.className = 'sync-dot ' + state;
+  if (tdot) tdot.className = 'sync-dot ' + state;
+}
+
+// ============ 初始化 ============
+async function init() {
+  const hasConfig = loadConfig();
+  if (!hasConfig) {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('setupNotice').classList.remove('hidden');
+    return;
+  }
+
+  // 显示主界面
+  document.getElementById('setupNotice').classList.add('hidden');
+  document.getElementById('mainTopbar').style.display = '';
+  document.getElementById('statsArea').style.display = '';
+  document.getElementById('toolbarArea').style.display = '';
+  document.getElementById('shareArea').style.display = '';
+  document.getElementById('tableArea').style.display = '';
+
+  // 生成分享链接
+  generateShareLink();
+
+  // 加载截止时间
+  loadDeadline();
+
+  // 加载云端数据
+  await refreshData();
+
+  document.getElementById('loading').classList.add('hidden');
+}
+
+function saveSetupAndInit() {
+  const gid = document.getElementById('setupGistId').value.trim();
+  const tkn = document.getElementById('setupToken').value.trim();
+  if (!gid || !tkn) {
+    showToast('请完整填写 Gist ID 和 Token');
+    return;
+  }
+  gistId = gid;
+  gistToken = tkn;
+  localStorage.setItem('hotel_admin_gist_config', JSON.stringify({ id: gid, token: tkn }));
+  init();
+}
+
+function generateShareLink() {
+  // 生成学生端链接，包含 Gist ID 和 Token
+  const baseUrl = location.origin + location.pathname.replace('admin-panel.html', 'student-form.html');
+  const shareUrl = baseUrl + '?gist_id=' + gistId + '&token=' + gistToken;
+  document.getElementById('shareLink').value = shareUrl;
+}
+
+function copyShareLink() {
+  const input = document.getElementById('shareLink');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => showToast('📋 学生填写链接已复制')).catch(() => {
+    // fallback
+    input.select();
+    document.execCommand('copy');
+    showToast('📋 链接已复制');
+  });
+}
+
+function loadDeadline() {
+  if (cloudData.deadline) {
+    document.getElementById('deadlineInput').value = cloudData.deadline;
+  }
+}
+
+// ============ 刷新数据 ============
+async function refreshData() {
+  const data = await readGist();
+  if (!data) {
+    showToast('❌ 无法连接到云端数据');
+    return;
+  }
+
+  const pool = data.records || [];
+  const tbody = document.getElementById('dataBody');
+  const emptyEl = document.getElementById('emptyState');
+  const badge = document.getElementById('statusBadge');
+
+  // 统计
+  const totalRooms = pool.reduce((s,r)=>s+(r.roomCount||0),0);
+  const totalNights = pool.reduce((s,r)=>s+((r.checkout||0)-(r.checkin||0)),0);
+
+  document.getElementById('statsArea').innerHTML = `
+    <div class="stat-card total"><div class="num">${pool.length}</div><div class="label">已提交人数</div></div>
+    <div class="stat-card rooms"><div class="num">${totalRooms}</div><div class="label">总房间数</div></div>
+    <div class="stat-card nights"><div class="num">${totalNights}</div><div class="label">总晚数</div></div>
+  `;
+
+  // 截止状态
+  if (cloudData.deadline && new Date(cloudData.deadline).getTime() <= Date.now()) {
+    badge.textContent = '已截止'; badge.style.background = '#666';
+  } else if (cloudData.deadline) {
+    const remain = Math.max(0, Math.ceil((new Date(cloudData.deadline).getTime()-Date.now())/3600000));
+    badge.textContent = `剩余 ${remain} 小时`; badge.style.background = '#f39c12';
+  } else {
+    badge.textContent = '采集中'; badge.style.background = '#e74c3c';
+  }
+
+  if (pool.length === 0) {
+    tbody.innerHTML = ''; emptyEl.classList.remove('hidden'); return;
+  }
+  emptyEl.classList.add('hidden');
+
+  tbody.innerHTML = pool.map((r,i) => {
+    const nights = (r.checkout||0)-(r.checkin||0);
+    return `<tr>
+      <td>${i+1}</td>
+      <td><strong>${esc(r.name)}</strong></td>
+      <td>${r.roomCount}</td>
+      <td>${(r.roomTypes||[]).map(t=>`<span class="tag tag-blue">${t}</span>`).join(' ')}</td>
+      <td>${CONFIG.monthText}${r.checkin}号</td>
+      <td>${CONFIG.monthText}${r.checkout}号</td>
+      <td><span class="tag tag-green">${nights}晚</span></td>
+      <td style="max-width:140px;">${r.specialReq?esc(r.specialReq):'<span style="color:#555;">-</span>'}</td>
+      <td style="white-space:nowrap;font-size:11px;color:#777;">${r.submittedAt?new Date(r.submittedAt).toLocaleString():'-'}</td>
+      <td>
+        <button class="action-btn" onclick="editRecord(${i})">编辑</button>
+        <button class="action-btn" onclick="deleteRecord(${i})">删除</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ============ 截止时间 ============
+async function setDeadline() {
+  const v = document.getElementById('deadlineInput').value;
+  if (!v) { showToast('请选择截止时间'); return; }
+  cloudData.deadline = v;
+  const ok = await writeGist();
+  if (!ok) { showToast('保存失败，请检查网络连接'); return; }
+  showToast(`⏰ 截止时间已设置为 ${new Date(v).toLocaleString()}`);
+  refreshData();
+}
+
+// ============ 编辑记录 ============
+function editRecord(idx) {
+  editIdx = idx;
+  const r = cloudData.records[idx];
+  if (!r) return;
+
+  const body = document.getElementById('editBody');
+  body.innerHTML = `
+    <div class="form-field"><label>姓名 *</label><input type="text" id="editName" value="${esc(r.name)}"></div>
+    <div class="form-field"><label>房间数量 *</label><select id="editRoomCount" onchange="renderEditRoomTypes()">
+      <option value="1" ${r.roomCount===1?'selected':''}>1 间</option>
+      <option value="2" ${r.roomCount===2?'selected':''}>2 间</option>
+      <option value="3" ${r.roomCount===3?'selected':''}>3 间</option>
+    </select></div>
+    <div class="form-field"><label>房型 *</label><div id="editRoomTypesArea"></div></div>
+    <div class="form-field"><label>入住日期 *</label><div class="date-chips-m" id="editCheckinArea"></div></div>
+    <div class="form-field"><label>退房日期 *</label><div class="date-chips-m" id="editCheckoutArea"></div></div>
+    <div class="form-field"><label>特殊需求</label><textarea id="editSpecialReq" rows="2">${esc(r.specialReq||'')}</textarea></div>
+  `;
+
+  renderEditRoomTypes();
+  renderEditDates();
+
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+let _editCheckin = null;
+function renderEditRoomTypes() {
+  const cnt = parseInt(document.getElementById('editRoomCount').value);
+  const area = document.getElementById('editRoomTypesArea');
+  let html = '';
+  for (let i=0;i<cnt;i++) {
+    html += `<div class="room-type-group" style="margin-bottom:8px;"><div class="rt-label">第${i+1}间</div><div class="type-chips" data-room="${i}">${CONFIG.roomTypes.map(t=>`<div class="type-chip" data-room="${i}" data-type="${t}">${t}</div>`).join('')}</div></div>`;
+  }
+  area.innerHTML = html;
+
+  setTimeout(()=>{
+    const r=cloudData.records[editIdx];
+    if(r&&r.roomTypes)r.roomTypes.forEach((t,i)=>{
+      const el=area.querySelector(`.type-chip[data-room="${i}"][data-type="${t}"]`);
+      if(el)el.classList.add('sel');
+    });
+  },30);
+
+  area.querySelectorAll('.type-chip').forEach(el=>el.addEventListener('click',function(){
+    const ri=this.dataset.room; area.querySelectorAll(`.type-chip[data-room="${ri}"]`).forEach(x=>x.classList.remove('sel')); this.classList.add('sel');
+  }));
+}
+
+function renderEditDates(){
+  const r=cloudData.records[editIdx];if(!r)return;
+  _editCheckin=r.checkin;
+
+  const ciArea=document.getElementById('editCheckinArea');
+  ciArea.innerHTML=CONFIG.dates.map(d=>`<div class="date-chip-m${_editCheckin===d?' sel':''}" data-d="${d}">${d}号入住</div>`).join('');
+  ciArea.querySelectorAll('.date-chip-m').forEach(el=>el.addEventListener('click',function(){
+    _editCheckin=+this.dataset.d;
+    ciArea.querySelectorAll('.date-chip-m').forEach(x=>x.classList.remove('sel'));
+    this.classList.add('sel');
+    renderEditCheckout();
+  }));
+
+  renderEditCheckout();
+}
+
+function renderEditCheckout(){
+  const coArea=document.getElementById('editCheckoutArea');
+  const r=cloudData.records[editIdx];const co=r?r.checkout:null;
+  coArea.innerHTML=CONFIG.dates.filter(d=>d>_editCheckin).map(d=>`<div class="date-chip-m${co===d?' sel':''}" data-d="${d}">${d}号退房</div>`).join('');
+  coArea.querySelectorAll('.date-chip-m').forEach(el=>el.addEventListener('click',function(){
+    coArea.querySelectorAll('.date-chip-m').forEach(x=>x.classList.remove('sel')); this.classList.add('sel');
+  }));
+}
+
+function closeEditModal(){document.getElementById('editModal').classList.add('hidden');editIdx=-1;}
+
+async function saveEdit(){
+  if(editIdx<0)return;
+  const name=document.getElementById('editName').value.trim();
+  if(!name){showToast('姓名不能为空');return;}
+  const rc=parseInt(document.getElementById('editRoomCount').value);
+  const rt=[];
+  const typesArea=document.getElementById('editRoomTypesArea');
+  for(let i=0;i<rc;i++){const sel=typesArea.querySelector(`.type-chip[data-room="${i}"].sel`);if(!sel){showToast(`请选择第${i+1}间房型`);return;}rt.push(sel.dataset.type);}
+  if(!_editCheckin){showToast('请选入住日期');return;}
+  const selCo=document.querySelector('#editCheckoutArea .date-chip-m.sel');
+  if(!selCo){showToast('请选退房日期');return;}
+  const sq=document.getElementById('editSpecialReq').value.trim();
+
+  cloudData.records[editIdx]=Object.assign(cloudData.records[editIdx],{
+    name, roomCount:rc, roomTypes:rt,
+    checkin:_editCheckin, checkout:+selCo.dataset.d,
+    specialReq:sq
+  });
+
+  const ok = await writeGist();
+  if (!ok) { showToast('保存失败，请检查网络'); return; }
+
+  closeEditModal();
+  refreshData();
+  showToast('✅ 已保存修改');
+}
+
+// ============ 删除 ============
+async function deleteRecord(idx){
+  if(!confirm('确定删除这条记录？'))return;
+  cloudData.records.splice(idx,1);
+  const ok = await writeGist();
+  if (!ok) { showToast('删除失败，请检查网络'); refreshData(); return; }
+  refreshData(); showToast('已删除');
+}
+async function clearAllData(){
+  if(!confirm('⚠️ 确定清空所有数据？'))return;if(!confirm('再次确认：真的全部删除？'))return;
+  cloudData.records=[];
+  const ok = await writeGist();
+  if (!ok) { showToast('清空失败，请检查网络'); return; }
+  refreshData(); showToast('已清空');
+}
+
+// ============ 导出 ============
+function exportCSV(){
+  const pool=cloudData.records;if(!pool.length){showToast('无数据可导出');return;}
+  const H=['序号','姓名','房间数','房型','入住日期','退房日期','晚数','特殊需求','提交时间'];
+  const rows=pool.map((r,i)=>[
+    i+1,r.name,r.roomCount,(r.roomTypes||[]).join('+'),
+    `${CONFIG.monthText}${r.checkin}号`,`${CONFIG.monthText}${r.checkout}号`,
+    (r.checkout||0)-(r.checkin||0),r.specialReq||'',r.submittedAt?new Date(r.submittedAt).toLocaleString():''
+  ]);
+  let csv='\uFEFF'+H.join(',')+'\n';
+  rows.forEach(row=>csv+=row.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')+'\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`住宿信息_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(a);
+  showToast('✅ CSV已导出');
+}
+
+function copyTable(){
+  const pool=cloudData.records;if(!pool.length){showToast('无数据可复制');return;}
+  let txt='序号\t姓名\t房间数\t房型\t入住\t退房\t晚数\t特殊需求\n';
+  pool.forEach((r,i)=>txt+=`${i+1}\t${r.name}\t${r.roomCount}\t${(r.roomTypes||[]).join('+')}\t${CONFIG.monthText}${r.checkin}号\t${CONFIG.monthText}${r.checkout}号\t${(r.checkout||0)-(r.checkin||0)}\t${r.specialReq||'-'}\n`);
+  navigator.clipboard.writeText(txt).then(()=>showToast('📋 已复制到剪贴板')).catch(()=>showToast('复制失败，请用导出功能'));
+}
+
+// ============ 工具 ============
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function showToast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600);}
+
+init();
+</script>
+</body>
+</html>

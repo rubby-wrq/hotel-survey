@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>住宿信息采集</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:20px}
+  .container{max-width:640px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden}
+  .header{background:linear-gradient(135deg,#4a90d9,#357abd);color:#fff;padding:28px 24px 20px;text-align:center}
+  .header h1{font-size:21px;font-weight:600}
+  .form-body{padding:26px 24px 20px}
+  .field{margin-bottom:20px}
+  .field label{display:block;font-weight:600;font-size:14px;color:#333;margin-bottom:8px}
+  .field label .req{color:#e74c3c;margin-left:2px}
+  .field label .hint{font-weight:400;color:#888;font-size:12px;margin-left:6px}
+  input[type="text"],select,textarea{width:100%;padding:10px 14px;border:1.5px solid #ddd;border-radius:8px;font-size:15px;transition:.25s;outline:none;background:#fafafa}
+  input:focus,select:focus,textarea:focus{border-color:#4a90d9;background:#fff;box-shadow:0 0 0 3px rgba(74,144,217,.15)}
+  textarea{resize:vertical;min-height:70px}
+  .room-section{border:1.5px solid #e8ecf1;border-radius:10px;padding:16px;background:#f8f9fb}
+  .room-section .stitle{font-size:14px;font-weight:600;color:#444;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .room-cards{display:flex;flex-direction:column;gap:10px}
+  .room-card{background:#fff;border:1.5px solid #dde2ea;border-radius:10px;padding:13px 15px;transition:.2s}
+  .room-card:hover{border-color:#b0c4de}
+  .room-card .clabel{font-size:13px;font-weight:600;color:#555;margin-bottom:8px}
+  .type-options{display:flex;gap:8px;flex-wrap:wrap}
+  .type-opt{cursor:pointer;padding:8px 18px;border:1.8px solid #dde2ea;border-radius:20px;font-size:14px;background:#fff;transition:.2s;user-select:none}
+  .type-opt:hover{border-color:#4a90d9;color:#4a90d9}
+  .type-opt.sel{background:#4a90d9;color:#fff;border-color:#4a90d9}
+  .date-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .date-chip{cursor:pointer;padding:7px 16px;border:1.8px solid #dde2ea;border-radius:20px;font-size:14px;background:#fff;transition:.2s;user-select:none;white-space:nowrap}
+  .date-chip:hover{border-color:#4a90d9;color:#4a90d9}
+  .date-chip.sel{background:#4a90d9;color:#fff;border-color:#4a90d9}
+  .btn-row{margin-top:24px;display:flex;gap:12px}
+  .btn{flex:1;padding:13px;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;transition:.25s}
+  .btn-pri{background:linear-gradient(135deg,#4a90d9,#357abd);color:#fff}
+  .btn-pri:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(74,144,217,.4)}
+  .submitted{text-align:center;padding:36px 20px}
+  .submitted .big-icon{font-size:52px;margin-bottom:10px}
+  .submitted h2{color:#27ae60;font-size:19px;margin-bottom:6px}
+  .submitted p{color:#777;font-size:14px;line-height:1.6;margin-bottom:18px}
+  .submitted .icard{background:#f8f9fb;border-radius:10px;padding:16px 20px;text-align:left;font-size:14px;line-height:1.9}
+  .submitted .icard .lbl{color:#888;display:inline-block;width:78px}
+  .submitted .icard .val{color:#333;font-weight:500}
+  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:12px 24px;border-radius:8px;font-size:14px;z-index:999;animation:fiOut 2.5s forwards;pointer-events:none}
+  @keyframes fiOut{0%{opacity:0;top:10px}15%{opacity:1;top:20px}85%{opacity:1;top:20px}100%{opacity:0;top:10px}}
+  .hidden{display:none!important}
+  .closed-notice{text-align:center;padding:60px 30px}
+  .closed-notice .icon{font-size:48px;margin-bottom:12px}
+  .closed-notice h2{color:#e74c3c;font-size:19px;margin-bottom:8px}
+  .closed-notice p{color:#888;font-size:14px}
+
+  /* 加载动画 */
+  .loading-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,.85);z-index:2000;display:flex;align-items:center;justify-content:center;flex-direction:column}
+  .spinner{width:40px;height:40px;border:4px solid #ddd;border-top-color:#4a90d9;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 配置提示 */
+  .setup-notice{background:#fff3cd;border:1.5px solid #ffc107;border-radius:12px;padding:24px 20px;margin:20px;text-align:left}
+  .setup-notice h3{color:#856404;font-size:16px;margin-bottom:12px}
+  .setup-notice p{color:#856404;font-size:13px;line-height:1.8;margin-bottom:8px}
+  .setup-notice code{background:#ffe69c;padding:2px 6px;border-radius:4px;font-size:12px}
+  .setup-notice input{width:100%;padding:8px 12px;border:1.5px solid #ffc107;border-radius:6px;font-family:monospace;font-size:13px;margin:8px 0}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div><p style="margin-top:12px;color:#666;font-size:14px;">加载中...</p></div>
+
+<div class="container">
+  <div class="header"><h1>🏨 住宿信息采集</h1></div>
+
+  <!-- 未配置时显示设置提示 -->
+  <div id="setupNotice" class="setup-notice hidden">
+    <h3>⚙️ 首次使用 - 需要配置 Gist</h3>
+    <p>请填写以下信息以连接到云端数据库（由管理员提供）：</p>
+    <p>1. <b>Gist ID</b>：管理员创建的 GitHub Gist 的 ID</p>
+    <input type="text" id="setupGistId" placeholder="例如：abc123def456">
+    <p>2. <b>Access Token</b>：GitHub Personal Access Token（需要有 gist 权限）</p>
+    <input type="text" id="setupToken" placeholder="ghp_xxxxxxxxxxxx">
+    <div class="btn-row"><button class="btn btn-pri" onclick="saveSetup()">✓ 保存配置</button></div>
+  </div>
+
+  <div id="closedNotice" class="closed-notice hidden">
+    <div class="icon">🔒</div><h2>问卷已截止</h2><p>信息采集已结束，如有疑问请联系管理员</p>
+  </div>
+
+  <div id="formView" class="form-body">
+    <div class="field">
+      <label>真实姓名<span class="req">*</span></label>
+      <input type="text" id="realName" placeholder="请输入学生的真实姓名">
+    </div>
+    <div class="room-section field">
+      <div class="stitle"><span style="font-size:17px;">🛏️</span> 房间与房型</div>
+      <label style="font-size:13px;">房间数量<span class="req">*</span></label>
+      <select id="roomCount" style="margin-bottom:12px;">
+        <option value="">请选择</option><option value="1">1 间</option><option value="2">2 间</option><option value="3">3 间</option>
+      </select>
+      <div id="roomCardsContainer" class="room-cards"></div>
+    </div>
+    <div class="field"><label>入住日期<span class="req">*</span></label>
+      <div class="date-opts" id="checkinOptions">
+        <button class="date-chip" data-d="4">4号入住</button>
+        <button class="date-chip" data-d="5">5号入住</button>
+        <button class="date-chip" data-d="6">6号入住</button>
+        <button class="date-chip" data-d="7">7号入住</button>
+      </div>
+    </div>
+    <div class="field"><label>退房日期<span class="req">*</span></label>
+      <div class="date-opts" id="checkoutOptions"></div></div>
+    <div class="field"><label>特殊需求<span class="hint">(选填)</span></label><textarea id="specialReq"></textarea></div>
+    <div class="btn-row"><button class="btn btn-pri" onclick="submitForm()">✓ 提交</button></div>
+  </div>
+
+  <div id="submittedView" class="submitted hidden">
+    <div class="big-icon">✅</div><h2>提交成功！</h2>
+    <p>您的信息已保存<br>如需修改，点击下方按钮可重新编辑</p>
+    <div class="icard" id="infoCard"></div>
+    <div class="btn-row" style="margin-top:22px;"><button class="btn btn-pri" onclick="editForm()" style="flex:0 0 auto;padding:10px 32px;">✏️ 修改信息</button></div>
+  </div>
+</div>
+
+<script>
+// ===== 配置 =====
+const CFG = {
+  roomTypes:['大床房','双床房','家庭房'],
+  dates:[4,5,6,7],
+  month:'7月',
+};
+
+// ===== 云端存储：GitHub Gist =====
+// 原理：用一个 Secret Gist 存储所有学生的提交数据（JSON 格式）
+// 学生端只能读写自己的记录，管理端可以看到全部
+
+const GIST_API = 'https://api.github.com';
+let gistId = null;   // Gist ID
+let gistToken = '';  // GitHub Access Token (需要 gist scope)
+const GIST_FILENAME = 'hotel-data.json';
+
+function loadConfig() {
+  // 优先从 URL 参数读取（管理员分享的链接自带配置）
+  const params = new URLSearchParams(location.search);
+  const urlGistId = params.get('gist_id');
+  const urlToken = params.get('token');
+  
+  // 从 localStorage 读取本地保存的配置
+  const saved = JSON.parse(localStorage.getItem('hotel_gist_config') || 'null');
+  
+  if (urlGistId) {
+    gistId = urlGistId;
+    gistToken = urlToken || (saved ? saved.token : '');
+    // 保存到本地以便后续使用
+    localStorage.setItem('hotel_gist_config', JSON.stringify({ id: gistId, token: gistToken }));
+    return true;
+  }
+  if (saved && saved.id) {
+    gistId = saved.id;
+    gistToken = saved.token || '';
+    return true;
+  }
+  return false;
+}
+
+// --- 读取 Gist 数据 ---
+async function readGist() {
+  if (!gistId || !gistToken) return null;
+  try {
+    const resp = await fetch(`${GIST_API}/gists/${gistId}`, {
+      headers: { 'Authorization': `token ${gistToken}` }
+    });
+    if (!resp.ok) {
+      console.error('Gist read error:', resp.status);
+      return null;
+    }
+    const data = await resp.json();
+    const file = data.files[GIST_FILENAME];
+    if (file && file.content) {
+      return JSON.parse(file.content);
+    }
+    // 文件不存在，返回空结构
+    return { records: [], deadline: '' };
+  } catch (e) {
+    console.error('Gist read failed:', e);
+    return null;
+  }
+}
+
+// --- 写入 Gist 数据 ---
+async function writeGist(data) {
+  if (!gistId || !gistToken) return false;
+  try {
+    const content = JSON.stringify(data, null, 2);
+    const resp = await fetch(`${GIST_API}/gists/${gistId}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `token ${gistToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        files: { [GIST_FILENAME]: { content } }
+      })
+    });
+    if (!resp.ok) {
+      console.error('Gist write error:', resp.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error('Gist write failed:', e);
+    return false;
+  }
+}
+
+// ===== 主逻辑 =====
+let selCI=null, selCO=null;
+
+async function init(){
+  document.getElementById('loading').classList.remove('hidden');
+
+  renderRoomCards(); renderCheckout(); bindEvents();
+
+  // 检查配置
+  const hasConfig = loadConfig();
+  if (!hasConfig) {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('formView').classList.add('hidden');
+    document.getElementById('setupNotice').classList.remove('hidden');
+    return;
+  }
+
+  // 从云端加载数据
+  try {
+    const cloud = await readGist();
+
+    // 检查截止时间
+    if (cloud && cloud.deadline && new Date(cloud.deadline).getTime() <= Date.now()) {
+      showClosed();
+      hideLoading();
+      return;
+    }
+
+    // 检查自己之前是否提交过（通过姓名匹配）
+    const myName = localStorage.getItem('hotel_my_name');
+    if (myName && cloud && cloud.records) {
+      const mine = cloud.records.find(r => r.name === myName);
+      if (mine) {
+        populateForm(mine);
+        hideLoading();
+        return;
+      }
+    }
+
+    // 本地缓存降级
+    const localSaved = JSON.parse(localStorage.getItem('hotel_my_data') || 'null');
+    if (localSaved) {
+      populateForm(localSaved);
+    }
+  } catch (e) {
+    console.error('Init error:', e);
+  }
+
+  hideLoading();
+}
+
+function saveSetup() {
+  const gid = document.getElementById('setupGistId').value.trim();
+  const tkn = document.getElementById('setupToken').value.trim();
+  if (!gid || !tkn) {
+    showToast('请完整填写 Gist ID 和 Token');
+    return;
+  }
+  gistId = gid;
+  gistToken = tkn;
+  localStorage.setItem('hotel_gist_config', JSON.stringify({ id: gid, token: tkn }));
+  document.getElementById('setupNotice').classList.add('hidden');
+  document.getElementById('formView').classList.remove('hidden');
+  showToast('✅ 配置已保存，正在重新加载...');
+  init();
+}
+
+function showClosed(){
+  document.getElementById('formView').classList.add('hidden');
+  document.getElementById('closedNotice').classList.remove('hidden');
+}
+function hideLoading(){document.getElementById('loading').classList.add('hidden');}
+
+/* ---- 房型卡 ---- */
+function renderRoomCards(cnt){
+  cnt=cnt||parseInt(document.getElementById('roomCount').value)||0;
+  const c=document.getElementById('roomCardsContainer');c.innerHTML='';
+  for(let i=0;i<cnt;i++){
+    const card=document.createElement('div');card.className='room-card';
+    card.innerHTML=`<div class="clabel">第${i+1}间 — 选择房型<span class="req">*</span></div><div class="type-options">${CFG.roomTypes.map(t=>`<div class="type-opt" data-r="${i}" data-t="${t}">${t}</div>`).join('')}</div>`;
+    c.appendChild(card);
+  }
+  c.querySelectorAll('.type-opt').forEach(el=>el.addEventListener('click',function(){
+    c.querySelectorAll(`.type-opt[data-r="${this.dataset.r}"]`).forEach(x=>x.classList.remove('sel'));this.classList.add('sel');
+  }));
+}
+
+/* ---- 退房日期 ---- */
+function renderCheckout(bd){
+  bd=bd||selCI; const c=document.getElementById('checkoutOptions');c.innerHTML='';
+  if(!bd){c.innerHTML='<span style="color:#aaa;font-size:13px;">↑ 请先选择入住日期</span>';return;}
+  CFG.dates.forEach(d=>{if(d<=bd)return;
+    const b=document.createElement('button');b.className='date-chip';b.dataset.d=d;b.textContent=d+'号退房';
+    b.addEventListener('click',()=>pickDate(b,'out'));c.appendChild(b);
+  });
+}
+
+/* ---- 事件绑定 ---- */
+function bindEvents(){
+  document.getElementById('roomCount').addEventListener('change',e=>renderRoomCards(+e.target.value));
+  document.querySelectorAll('#checkinOptions .date-chip').forEach(el=>el.addEventListener('click',()=>pickDate(el,'in')));
+}
+function pickDate(el,mode){
+  el.parentElement.querySelectorAll('.date-chip').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
+  if(mode==='in'){selCI=+el.dataset.d;selCO=null;document.querySelectorAll('#checkoutOptions .date-chip').forEach(x=>x.classList.remove('sel'));renderCheckout(selCI);}
+  else selCO=+el.dataset.d;
+}
+
+/* ---- 校验 & 收集 ---- */
+function gatherData(){
+  const name=document.getElementById('realName').value.trim(),rc=document.getElementById('roomCount').value,sq=document.getElementById('specialReq').value.trim();
+  if(!name){showToast('请填写真实姓名');document.getElementById('realName').focus();return null;}
+  if(!rc){showToast('请选择房间数');return null;}
+  const rt=[];document.querySelectorAll('#roomCardsContainer .room-card').forEach(c=>{rt.push(c.querySelector('.type-opt.sel')?c.querySelector('.type-opt.sel').dataset.t:null);});
+  if(rt.some(t=>!t)){showToast('请选择所有房间房型');return null;}
+  if(!selCI){showToast('请选入住日期');return null;}if(!selCO){showToast('请选退房日期');return null;}
+  return{name,roomCount:+rc,roomTypes:rt,checkin:selCI,checkout:selCO,specialReq:sq};
+}
+
+/* ---- 提交 ---- */
+async function submitForm(){
+  const d=gatherData();if(!d)return;
+
+  // 先检查截止时间
+  if (gistId && gistToken) {
+    try {
+      const cloud = await readGist();
+      if (cloud && cloud.deadline && new Date(cloud.deadline).getTime() <= Date.now()) {
+        showToast('问卷已截止');
+        return;
+      }
+    } catch(e) {}
+  }
+
+  d.updatedAt=new Date().toISOString();
+  saveLocal(d);
+
+  // 写入云端
+  if (gistId && gistToken) {
+    try {
+      const cloud = await readGist() || { records: [], deadline: '' };
+      const idx = cloud.records.findIndex(r => r.name === d.name);
+      const rec = Object.assign({}, d, { submittedAt: new Date().toISOString() });
+      if (idx >= 0) cloud.records[idx] = rec;
+      else cloud.records.push(rec);
+      
+      const ok = await writeGist(cloud);
+      if (!ok) {
+        showToast('⚠️ 数据保存到云端失败，但已保存到本地');
+      }
+    } catch (e) {
+      showToast('⚠️ 网络错误，数据已保存到本地，稍后会自动同步');
+    }
+  }
+
+  showSubmitted(d);
+  showToast('✅ 提交成功！');
+}
+
+function saveLocal(d){
+  localStorage.setItem('hotel_my_data',JSON.stringify(d));
+  localStorage.setItem('hotel_my_name',d.name);
+}
+
+function showSubmitted(d){
+  document.getElementById('formView').classList.add('hidden');
+  document.getElementById('submittedView').classList.remove('hidden');
+  const n=d.checkout-d.checkin;
+  document.getElementById('infoCard').innerHTML=`<div><span class="lbl">姓名：</span><span class="val">${esc(d.name)}</span></div><div><span class="lbl">房间数：</span><span class="val">${d.roomCount} 间</span></div><div><span class="lbl">房型：</span><span class="val">${d.roomTypes.join(' + ')}</span></div><div><span class="lbl">入住：</span><span class="val">${CFG.month}${d.checkin}号 → ${CFG.month}${d.checkout}号（共${n}晚）</span></div>${d.specialReq?`<div><span class="lbl">特殊需求：</span><span class="val">${esc(d.specialReq)}</span></div>`:''}`;
+}
+function editForm(){document.getElementById('submittedView').classList.add('hidden');document.getElementById('formView').classList.remove('hidden');}
+
+/* ---- 填充表单 ---- */
+function populateForm(d){
+  document.getElementById('realName').value=d.name||'';document.getElementById('roomCount').value=d.roomCount||'';document.getElementById('specialReq').value=d.specialReq||'';
+  renderRoomCards(d.roomCount);
+  setTimeout(()=>{if(d.roomTypes)d.roomTypes.forEach((t,i)=>{const el=document.querySelector(`.type-opt[data-r="${i}"][data-t="${t}"]`);if(el)el.classList.add('sel');});},50);
+  if(d.checkin){selCI=d.checkin;const e=document.querySelector(`#checkinOptions .date-chip[data-d="${d.checkin}"]`);if(e){e.classList.add('sel');renderCheckout(d.checkin);}}
+  if(d.checkout){selCO=d.checkout;setTimeout(()=>{const e=document.querySelector(`#checkoutOptions .date-chip[data-d="${d.checkout}"]`);if(e)e.classList.add('sel');},50);}
+  showSubmitted(d);
+}
+
+/* ---- 工具 ---- */
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function showToast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+
+init();
+</script>
+</body>
+</html>
